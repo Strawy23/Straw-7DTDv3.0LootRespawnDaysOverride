@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<xml>
+  <Name value="StrawLootRespawnDaysOverride" />
+  <DisplayName value="Loot Respawn Days Override" />
+  <Description value="XML-config override for 1-99 day loot respawn in for v3.0 EXP." />
+  <Author value="Straw" />
+  <Version value="1.0" />
+</xml>

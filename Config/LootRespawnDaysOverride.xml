@@ -1,0 +1,7 @@
+<Straw>
+
+	<!-- 0 = use default sandbox value; 1-99 = override LootRespawnDays with the amount of days -->
+
+	<setting name="LootRespawnDaysOverride" value="0" />
+  
+</Straw>
