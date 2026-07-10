@@ -37,6 +37,7 @@ public static class LootRespawnDaysOverride
     private static bool gameStartDoneHookRegistered;
     private static bool gameStartDoneApplied;
     private static bool harmonyPatchAttempted;
+    private static bool runtimeCorrectionLogWritten;
     private static bool applyingOverride;
     private static Harmony harmonyInstance;
 
@@ -58,7 +59,7 @@ public static class LootRespawnDaysOverride
             string path = FindConfigFile();
             if (string.IsNullOrEmpty(path) || !File.Exists(path))
             {
-                LootRespawnLog.Warning("No config file found. Expected Config/LootRespawnDaysOverride.xml next to the mod. Mod inactive.");
+                LootRespawnLog.Warning("No config file found. Expected Config/LootRespawnDaysOverride.xml in the mod folder. Mod inactive.");
                 return 0;
             }
 
@@ -206,8 +207,25 @@ public static class LootRespawnDaysOverride
             applyingOverride = oldApplying;
         }
 
-        LootRespawnLog.Out("Applied LootRespawnDays override from " + reason + ": " + days +
-                           " day(s) (GamePref set=" + prefOk + "; GameStat set=" + statOk + ").");
+        LogApplyResult(reason, days, prefOk, statOk);
+    }
+
+    private static void LogApplyResult(string reason, int days, bool prefOk, bool statOk)
+    {
+        bool runtime = !string.IsNullOrEmpty(reason) && reason.IndexOf("runtime hook", StringComparison.OrdinalIgnoreCase) >= 0;
+        string message = "Applied LootRespawnDays override from " + reason + ": " + days +
+                         " day(s) (GamePref set=" + prefOk + "; GameStat set=" + statOk + ").";
+
+        if (runtime)
+        {
+            if (runtimeCorrectionLogWritten)
+                return;
+            runtimeCorrectionLogWritten = true;
+            LootRespawnLog.Out(message);
+            return;
+        }
+
+        LootRespawnLog.Out(message);
     }
 
     public static void RegisterGameStartDoneHook()
@@ -252,17 +270,75 @@ public static class LootRespawnDaysOverride
 
     private static string FindConfigFile()
     {
+        string fileName = "LootRespawnDaysOverride.xml";
         string dllPath = null;
         try { dllPath = Assembly.GetExecutingAssembly().Location; } catch { }
-        if (string.IsNullOrEmpty(dllPath))
-            return null;
 
-        string dllDir = Path.GetDirectoryName(dllPath);
-        if (string.IsNullOrEmpty(dllDir))
-            return null;
+        string dllDir = null;
+        if (!string.IsNullOrEmpty(dllPath))
+            dllDir = Path.GetDirectoryName(dllPath);
 
-        string path = Path.Combine(dllDir, "Config", "LootRespawnDaysOverride.xml");
-        return File.Exists(path) ? path : null;
+        string[] candidates = new string[64];
+        int count = 0;
+
+        if (!string.IsNullOrEmpty(dllDir))
+        {
+            count = AddConfigCandidate(candidates, count, Path.Combine(dllDir, "Config", fileName));
+            count = AddConfigCandidate(candidates, count, Path.Combine(dllDir, fileName));
+
+            DirectoryInfo parentInfo = null;
+            try { parentInfo = Directory.GetParent(dllDir); } catch { }
+            string parent = parentInfo != null ? parentInfo.FullName : null;
+            if (!string.IsNullOrEmpty(parent))
+            {
+                count = AddConfigCandidate(candidates, count, Path.Combine(parent, "Config", fileName));
+                count = AddConfigCandidate(candidates, count, Path.Combine(parent, fileName));
+            }
+        }
+
+        string baseDir = null;
+        try { baseDir = AppDomain.CurrentDomain.BaseDirectory; } catch { }
+        if (!string.IsNullOrEmpty(baseDir))
+        {
+            string modsDir = Path.Combine(baseDir, "Mods");
+            if (Directory.Exists(modsDir))
+            {
+            candidates[count++] = Path.Combine(modsDir, "Straw-LootRespawnDaysOverride", "Config", fileName);
+            candidates[count++] = Path.Combine(modsDir, "Straw-LootRespawnDaysOverride1.1", "Config", fileName);
+            candidates[count++] = Path.Combine(modsDir, "Straw-LootRespawnDaysOverride1.0", "Config", fileName);
+            candidates[count++] = Path.Combine(modsDir, "Straw-LootRespawnDaysOverride1.0-GitHubReady-Clean", "Config", fileName);
+                try
+                {
+                    string[] matchingDirs = Directory.GetDirectories(modsDir, "*LootRespawnDaysOverride*", SearchOption.TopDirectoryOnly);
+                    for (int i = 0; i < matchingDirs.Length; i++)
+                        count = AddConfigCandidate(candidates, count, Path.Combine(matchingDirs[i], "Config", fileName));
+                }
+                catch { }
+            }
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            if (!string.IsNullOrEmpty(candidates[i]) && File.Exists(candidates[i]))
+                return candidates[i];
+        }
+
+        return null;
+    }
+
+    private static int AddConfigCandidate(string[] candidates, int count, string path)
+    {
+        if (string.IsNullOrEmpty(path) || candidates == null || count >= candidates.Length)
+            return count;
+
+        for (int i = 0; i < count; i++)
+        {
+            if (string.Equals(candidates[i], path, StringComparison.OrdinalIgnoreCase))
+                return count;
+        }
+
+        candidates[count] = path;
+        return count + 1;
     }
 
     private static int ReadNamedSettingInt(string text, string settingName, int defaultValue)
