@@ -1,6 +1,8 @@
 # Straw Loot Respawn Days Override
 
-A small 7 Days to Die V3.0 dedicated-server mod that lets you force `LootRespawnDays` to any value from 1 to 99 through an XML config file.
+A small 7 Days to Die V3.0 dedicated-server and single player mod that lets you force `LootRespawnDays` to any value from 1 to 99 through an XML config file.
+
+v1.1 Update: Fixed bug preventing load on dedicated servers.
 
 ## What it does
 
